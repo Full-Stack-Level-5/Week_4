@@ -1,18 +1,17 @@
 <?php
 require __DIR__ . '/connect.php';
 
-// Get the id from the link (delete.php?id=3)
 $id = (int) ($_GET['id'] ?? 0);
 if ($id < 1) {
     header('Location: index.php');
     exit;
 }
 
-// Load the module and its image
 $stmt = $pdo->prepare(
-    'SELECT m.module_id, m.module_title, m.image_id, i.image_link
+    'SELECT m.module_id, m.module_title, m.image_id, m.video_id, i.image_link, v.video_link
      FROM Modules m
      LEFT JOIN Image i ON i.image_id = m.image_id
+     LEFT JOIN Video v ON v.video_id = m.video_id
      WHERE m.module_id = :id'
 );
 $stmt->execute(['id' => $id]);
@@ -22,21 +21,29 @@ if (!$record) {
     exit('Record not found.');
 }
 
-// Only delete when the form was submitted (POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-
-    // 1. Delete the module first (it points to the image)
     $stmt = $pdo->prepare('DELETE FROM Modules WHERE module_id = :id');
     $stmt->execute(['id' => $id]);
 
-    // 2. Then delete its image row and the file
     if ($record['image_id'] !== null) {
         $stmt = $pdo->prepare('DELETE FROM Image WHERE image_id = :image_id');
         $stmt->execute(['image_id' => $record['image_id']]);
 
-        $path = __DIR__ . '/uploads/' . basename($record['image_link']);
-        if (is_file($path)) {
-            unlink($path);
+        $imagePath = __DIR__ . '/uploads/' . basename($record['image_link']);
+        if (is_file($imagePath)) {
+            unlink($imagePath);
+        }
+    }
+
+    if ($record['video_id'] !== null) {
+        $stmt = $pdo->prepare('DELETE FROM Video WHERE video_id = :video_id');
+        $stmt->execute(['video_id' => $record['video_id']]);
+
+        if (strpos($record['video_link'], 'uploads/') === 0) {
+            $videoPath = __DIR__ . '/uploads/' . basename($record['video_link']);
+            if (is_file($videoPath)) {
+                unlink($videoPath);
+            }
         }
     }
 
@@ -84,15 +91,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </li>
                 <li>
                     <i class="fa-solid fa-graduation-cap"></i>
-                    <a href="document.html">Documentation</a>
+                    <a href="document.php">Documentation</a>
                 </li>
                 <li>
                     <i class="fa-solid fa-video"></i>
-                    <a href="video.html">Videos</a>
+                    <a href="video.php">Videos</a>
                 </li>
             </ul>
         </aside>
-
         <section class="sub_body">
             <h2>Delete Module</h2>
 

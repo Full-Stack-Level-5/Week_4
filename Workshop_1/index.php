@@ -21,6 +21,7 @@ if ($filter !== '') {
 $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 $fromSql = ' FROM Modules m
              LEFT JOIN Image i ON i.image_id = m.image_id
+             LEFT JOIN Video v ON v.video_id = m.video_id
              LEFT JOIN Category c ON c.category_id = m.category_id';
 
 $count = $pdo->prepare('SELECT COUNT(*)' . $fromSql . $whereSql);
@@ -31,7 +32,7 @@ $page = min($page, $totalPages);
 $offset = ($page - 1) * $perPage;
 
 $sql = 'SELECT m.module_id, m.module_title, m.module_description,
-               i.image_link, c.category_level, c.category_length'
+               i.image_link, v.video_link, c.category_level, c.category_length'
     . $fromSql . $whereSql
     . ' ORDER BY m.module_id DESC LIMIT :limit OFFSET :offset';
 
@@ -47,10 +48,6 @@ $rows = $stmt->fetchAll();
 $stmt = $pdo->prepare('SELECT category_id, category_level, category_length FROM Category');
 $stmt->execute();
 $categories = $stmt->fetchAll();
-
-$stmt = $pdo->prepare('SELECT video_link FROM Video ORDER BY video_id');
-$stmt->execute();
-$videos = $stmt->fetchAll();
 ?>
 <!doctype html>
 <html lang="en">
@@ -102,12 +99,6 @@ $videos = $stmt->fetchAll();
         </aside>
         <section class="sub_body">
             <section class="dashboard">
-                <section class="vid">
-                    <h2>Videos</h2>
-                    <?php foreach ($videos as $video): ?>
-                        <video src="<?= htmlspecialchars($video['video_link']) ?>" controls></video>
-                    <?php endforeach; ?>
-                </section>
                 <section class="doc">
                     <h2>Documentation</h2>
 
@@ -132,15 +123,22 @@ $videos = $stmt->fetchAll();
                     <?php endif; ?>
 
                     <?php foreach ($rows as $row): ?>
-                        <article>
-                            <?php if (!empty($row['image_link'])): ?>
-                                <img src="uploads/<?= rawurlencode($row['image_link']) ?>" alt="" width="150">
+                        <article class="module_card<?= empty($row['video_link']) ? ' single' : '' ?>">
+                            <?php if (!empty($row['video_link'])): ?>
+                                <div class="module_video">
+                                    <video src="<?= htmlspecialchars($row['video_link']) ?>#t=2" controls preload="metadata"></video>
+                                </div>
                             <?php endif; ?>
-                            <h3><?= htmlspecialchars($row['module_title']) ?></h3>
-                            <p><?= htmlspecialchars($row['module_description'] ?? '') ?></p>
-                            <span><?= htmlspecialchars(($row['category_level'] ?? '') . ' ' . ($row['category_length'] ?? '')) ?></span>
-                            <a href="edit.php?id=<?= (int) $row['module_id'] ?>">Edit</a>
-                            <a href="delete.php?id=<?= (int) $row['module_id'] ?>">Delete</a>
+                            <div class="module_text">
+                                <?php if (!empty($row['image_link'])): ?>
+                                    <img src="uploads/<?= rawurlencode($row['image_link']) ?>" alt="<?= htmlspecialchars($row['module_title']) ?>">
+                                <?php endif; ?>
+                                <h3><?= htmlspecialchars($row['module_title']) ?></h3>
+                                <p><?= htmlspecialchars($row['module_description'] ?? '') ?></p>
+                                <span><?= htmlspecialchars(($row['category_level'] ?? '') . ' ' . ($row['category_length'] ?? '')) ?></span>
+                                <a href="edit.php?id=<?= (int) $row['module_id'] ?>">Edit</a>
+                                <a href="delete.php?id=<?= (int) $row['module_id'] ?>">Delete</a>
+                            </div>
                         </article>
                     <?php endforeach; ?>
 
